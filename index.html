@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fight With Command | JR Games</title>
+    <style>
+        body {
+            background-color: #0c0c0c;
+            color: #00ff41;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 80%;
+            max-width: 800px;
+            border: 2px solid #00ff41;
+            padding: 20px;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.2);
+            background: rgba(0, 0, 0, 0.9);
+        }
+
+        #terminal-output {
+            height: 300px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            white-space: pre-wrap;
+        }
+
+        .input-line {
+            display: flex;
+            align-items: center;
+        }
+
+        .prompt {
+            margin-right: 10px;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            color: #00ff41;
+            font-family: inherit;
+            font-size: 1.1em;
+            outline: none;
+            flex-grow: 1;
+        }
+
+        .highlight { color: #fff; text-shadow: 0 0 5px #00ff41; }
+        .error { color: #ff3333; }
+        .system { color: #888; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="terminal-output">
+<span class="highlight">JR Games - 《Fight With Command》 v0.8.2</span>
+--------------------------------------------------
+[系统状态]: 警告！命令行程序已接管全国互联网服务器。
+[作者]: Fenix Thomas
+[当前任务]: 你是修理工。输入 'help' 获取修复指令。
+--------------------------------------------------
+        </div>
+        <div class="input-line">
+            <span class="prompt">修理工@JR-Server:~$</span>
+            <input type="text" id="user-input" autofocus autocomplete="off">
+        </div>
+    </div>
+
+    <script>
+        const output = document.getElementById('terminal-output');
+        const input = document.getElementById('user-input');
+
+        // 模拟游戏进度
+        let gameStep = 0;
+
+        const commands = {
+            'help': '可用指令: \n- scan: 扫描当前节点错误\n- repair: 尝试修复受损扇区\n- status: 查看当前服务器状态\n- clear: 清屏',
+            'scan': '正在扫描服务器... [发现恶意命令副本: sector_082]',
+            'status': '节点: 082 | 状态: 受感染 | 威胁等级: 高',
+            'repair': '正在尝试删除恶意代码... 错误！需要更高级别的访问权限。',
+            'clear': ''
+        };
+
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                const val = input.value.toLowerCase().trim();
+                processCommand(val);
+                input.value = '';
+            }
+        });
+
+        function processCommand(cmd) {
+            // 打印用户输入的命令
+            printToTerminal(`<span class="prompt">修理工@JR-Server:~$ ${cmd}</span>`);
+
+            if (cmd === 'clear') {
+                output.innerHTML = '';
+                return;
+            }
+
+            if (commands[cmd]) {
+                printToTerminal(commands[cmd]);
+                
+                // 简单的剧情触发逻辑
+                if (cmd === 'repair') {
+                    setTimeout(() => {
+                        printToTerminal('<span class="error">[警告]: 检测到 Fenix Thomas 的初始残留代码，尝试彻底删除...</span>');
+                    }, 1000);
+                }
+            } else if (cmd !== "") {
+                printToTerminal(`<span class="error">错误: 未知指令 '${cmd}'</span>`);
+            }
+
+            // 滚动到底部
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function printToTerminal(text) {
+            const line = document.createElement('div');
+            line.innerHTML = text;
+            output.appendChild(line);
+        }
+    </script>
+</body>
+</html>
