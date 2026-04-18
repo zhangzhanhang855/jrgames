@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fight With Command | JR Games Full Version</title>
+    <title>Fight With Command | JR Games Hard Mode</title>
     <style>
         body {
             background-color: #050505;
@@ -18,7 +18,7 @@
             overflow: hidden;
         }
 
-        /* 扫描线效果 */
+        /* 屏幕扫描线特效 */
         body::before {
             content: " ";
             display: block;
@@ -40,6 +40,8 @@
             display: flex;
             flex-direction: column;
             box-shadow: 0 0 20px rgba(0, 251, 29, 0.1);
+            position: relative;
+            z-index: 3;
         }
 
         #output {
@@ -47,12 +49,12 @@
             overflow-y: auto;
             margin-bottom: 10px;
             white-space: pre-wrap;
-            line-height: 1.4;
+            line-height: 1.5;
         }
 
         .input-area {
             display: flex;
-            border-top: 1px solid #333;
+            border-top: 1px dashed #333;
             padding-top: 10px;
         }
 
@@ -68,12 +70,13 @@
             width: 100%;
         }
 
-        .highlight { color: #fff; font-weight: bold; }
-        .error { color: #ff4444; }
+        /* 字体颜色设定 */
+        .highlight { color: #fff; font-weight: bold; text-shadow: 0 0 5px #00fb1d;}
+        .error { color: #ff3333; font-weight: bold;}
         .success { color: #ffff00; }
         .dim { color: #666; }
 
-        /* 隐藏滚动条 */
+        /* 隐藏滚动条让它更像真终端 */
         #output::-webkit-scrollbar { width: 5px; }
         #output::-webkit-scrollbar-thumb { background: #00fb1d; }
     </style>
@@ -93,124 +96,131 @@
     const input = document.getElementById('command-input');
     const promptText = document.getElementById('prompt-text');
 
-    // 游戏状态管理
+    // 核心状态机
     const state = {
         currentLocation: 'Server-082',
         isAdmin: false,
-        nodesFixed: 0,
         hasLog: false,
-        isGameOver: false,
-        decrypted: false
+        proxySet: false,
+        inFinalPuzzle: false,
+        timer: null,
+        timeLeft: 30,
+        isGameOver: false
     };
 
-    // 核心文本库
     const story = {
-        welcome: `<span class="highlight">JR Games - 《Fight With Command》 v0.8.2</span>\n[系统启动成功...]\n[当前节点]: server/082\n[警告]: 全国互联网服务器已被 Fenix Thomas 编写的失控程序接管。\n输入 <span class="highlight">'help'</span> 开始修复工作。\n--------------------------------------------------`,
-        help: `可用基础指令:\n  help      - 显示帮助\n  scan      - 扫描当前节点\n  repair    - 尝试修复\n  map       - 显示全国网络节点\n  cat [文件] - 读取文件内容\n  login     - 权限升级\n  clear     - 清除屏幕内容`,
-        map: `[全国网络拓扑图]\n\n (●) Node-082 [当前] --- (○) Shanghai --- (○) Beijing [核心支撑点]\n  | \n (○) Guangzhou\n\n输入 'connect [城市名]' 跳转节点。`,
-        files: {
-            'logs.txt': "日志 ID: #F-2026\n作者: Fenix Thomas\n内容: 程序开始自我复制。我失去了对指令行的控制... \n如果有人看到这个，尝试使用 'admin_jr_2026' 登录主控台。"
-        }
+        welcome: `<span class="highlight">JR Games - 《Fight With Command》 [困难模式] v0.8.2</span>\n[系统启动成功...]\n[当前节点]: server/082\n[警告]: Fenix Thomas 的病毒正在快速蔓延。网络封锁已开启。\n输入 <span class="highlight">'help'</span> 开始修复工作。\n--------------------------------------------------`,
+        help: `可用指令:\n  scan      - 扫描节点状态\n  cat [文件] - 读取文件\n  login     - 权限升级 (用法: login [密码])\n  proxy     - 配置网络代理 (用法: proxy [端口号])\n  connect   - 连接节点 (用法: connect [城市拼音])\n  clear     - 清屏`
     };
 
-    // 打印函数
-    function print(text, delay = 0) {
+    function print(text) {
         const div = document.createElement('div');
         div.innerHTML = text;
         output.appendChild(div);
         output.scrollTop = output.scrollHeight;
     }
 
-    // 指令处理逻辑
+    // 内存泄漏倒计时功能
+    function startTimer() {
+        print("<span class='error'>[警告] 触发防御机制！内存开始泄漏...</span>");
+        state.timer = setInterval(() => {
+            state.timeLeft--;
+            if (state.timeLeft <= 0 && !state.isGameOver) {
+                clearInterval(state.timer);
+                state.isGameOver = true;
+                print("<span class='error'>\n[FATAL ERROR] 内存溢出。连接已强制断开。修复失败。</span>");
+                promptText.innerText = "SYSTEM_HALTED>";
+            } else if (state.timeLeft % 5 === 0 && !state.isGameOver) {
+                print(`<span class='dim'>内存崩溃倒计时: ${state.timeLeft}s...</span>`);
+            }
+        }, 1000);
+    }
+
+    // 处理玩家输入的逻辑
     function handleCommand(rawCmd) {
         const parts = rawCmd.trim().split(' ');
         const cmd = parts[0].toLowerCase();
         const arg = parts[1];
 
+        if (state.isGameOver) return;
         print(`<span class="prompt">${promptText.innerText} ${rawCmd}</span>`);
 
-        if (state.isGameOver) return;
+        // 最终阶段接管输入逻辑（跳过常规指令解析）
+        if (state.inFinalPuzzle) {
+            if (rawCmd === '三十功名尘与土' || rawCmd === '三十功名塵與土') {
+                clearInterval(state.timer);
+                state.isGameOver = true;
+                print("<span class='success'>[AUTH ACCEPTED] 古典密码验证通过。</span>");
+                print("--------------------------------------------------");
+                print("<span class='highlight'>正在执行物理级删除...</span>");
+                let i = 0;
+                const delInterval = setInterval(() => {
+                    print(`<span class='dim'>清除缓存块 0x${Math.random().toString(16).substr(2, 6)}...</span>`);
+                    i++;
+                    if(i > 8) {
+                        clearInterval(delInterval);
+                        print("<span class='success'>[SUCCESS] 失控程序核心已彻底粉碎。</span>");
+                        print("<span class='highlight'>\n\n硬核修理工，恭喜通关！\n由 JR Games 呈现。</span>");
+                    }
+                }, 300);
+            } else {
+                print("<span class='error'>密码错误！校验失败，内存加速泄漏！</span>");
+                state.timeLeft -= 2; // 输错扣除时间惩罚
+            }
+            return;
+        }
 
+        // 常规指令解析
         switch(cmd) {
-            case 'help':
-                print(story.help);
-                break;
-            case 'clear':
-                output.innerHTML = '';
-                break;
+            case 'help': print(story.help); break;
+            case 'clear': output.innerHTML = ''; break;
             case 'scan':
                 if (state.currentLocation === 'Server-082') {
-                    print("正在扫描... 发现失控进程副本: <span class='error'>CMD_VIRUS_082</span>");
-                    print("发现隐藏文件: <span class='highlight'>logs.txt</span>");
+                    print("正在深层扫描... 发现隐藏日志: <span class='highlight'>logs.txt</span>");
                     state.hasLog = true;
-                } else if (state.currentLocation === 'Shanghai') {
-                    print("正在扫描... 发现加密逻辑墙。需要 'decrypt' 指令。");
-                } else {
-                    print("正在扫描... 此节点为核心支撑点。");
                 }
                 break;
             case 'cat':
                 if (arg === 'logs.txt' && state.hasLog) {
-                    print(story.files['logs.txt']);
+                    print("作者: Fenix Thomas\n如果你能看到这个，说明你有点本事。系统密码是 <span class='highlight'>admin_jr_2026</span>。\n另外，去北京的直连通道被我封死了，记得把代理端口设置成 <span class='highlight'>1080</span>。");
                 } else {
-                    print("<span class='error'>错误: 文件不存在。</span>");
+                    print("<span class='error'>文件不存在或拒绝访问。</span>");
                 }
                 break;
             case 'login':
                 if (arg === 'admin_jr_2026') {
                     state.isAdmin = true;
                     promptText.innerHTML = "ADMIN@JR-Root:#";
-                    print("<span class='success'>登录成功！管理员权限已激活。</span>");
+                    print("<span class='success'>最高权限已激活。</span>");
                 } else {
-                    print("<span class='error'>权限拒绝。请输入正确的管理员密钥。</span>");
+                    print("<span class='error'>权限拒绝。密码错误。</span>");
                 }
                 break;
-            case 'map':
-                print(story.map);
+            case 'proxy':
+                if (arg === '1080') {
+                    state.proxySet = true;
+                    print("<span class='success'>Shadowsocks 代理配置成功 (Port: 1080)。流量已伪装。</span>");
+                } else {
+                    print("<span class='error'>代理端口无响应或超时。请检查端口号。</span>");
+                }
                 break;
             case 'connect':
-                if (!state.isAdmin && arg !== '082') {
-                    print("<span class='error'>连接失败: 远程服务器拒绝非管理账号访问。</span>");
-                } else if (arg === 'shanghai') {
-                    state.currentLocation = 'Shanghai';
-                    promptText.innerText = "修理工@Shanghai:~$";
-                    print("已切换至节点: 上海分布式服务器中心。");
-                } else if (arg === 'beijing') {
-                    if (!state.decrypted) {
-                        print("<span class='error'>错误: 无法连接。上海节点的逻辑墙正拦截你的流量。</span>");
+                if (arg === 'beijing') {
+                    if (!state.isAdmin) {
+                        print("<span class='error'>访问拒绝：需要管理员权限。</span>");
+                    } else if (!state.proxySet) {
+                        print("<span class='error'>连接中断：防火墙拦截了你的真实 IP。请先配置 proxy 代理。</span>");
                     } else {
                         state.currentLocation = 'Beijing';
-                        promptText.innerText = "修理工@Beijing:~$";
-                        print("警告！已进入北京母服务器。失控程序发现你了！");
+                        promptText.innerText = "ROOT@Beijing:#";
+                        print("<span class='highlight'>已成功潜入北京核心母服务器。</span>");
+                        print("Fenix Thomas 留下了最后一道逻辑锁：一段未完成的宋代绝笔。");
+                        print("请输入密匙匹配 (提示：岳飞《满江红》中，'八千里路云和月' 的上一句是什么？)：");
+                        state.inFinalPuzzle = true;
+                        startTimer(); // 启动30秒死亡倒计时
                     }
                 } else {
-                    print("<span class='error'>无效的目标城市。</span>");
-                }
-                break;
-            case 'decrypt':
-                if (state.currentLocation === 'Shanghai') {
-                    print("正在破解逻辑墙...");
-                    setTimeout(() => {
-                        print("<span class='success'>[OK] 逻辑墙已瓦解。通往北京的路径已开启。</span>");
-                        state.decrypted = true;
-                    }, 1500);
-                } else {
-                    print("此处无需解密。");
-                }
-                break;
-            case 'repair':
-                if (state.currentLocation === 'Beijing') {
-                    print("<span class='error'>警告：常规修复指令无效！</span>");
-                    print("必须执行终极指令：<span class='highlight'>'sudo rm -rf /root/fenix_thomas'</span>");
-                } else {
-                    print("正在清理当前节点... 进度 100%。节点已安全。");
-                }
-                break;
-            case 'sudo':
-                if (rawCmd === 'sudo rm -rf /root/fenix_thomas') {
-                    finalBattle();
-                } else {
-                    print("<span class='error'>非法 sudo 操作。</span>");
+                    print("未知节点或该节点已离线。请输入 connect beijing。");
                 }
                 break;
             default:
@@ -218,31 +228,15 @@
         }
     }
 
-    function finalBattle() {
-        state.isGameOver = true;
-        print("--------------------------------------------------");
-        print("<span class='highlight'>正在删除源程序运行支撑...</span>");
-        let i = 0;
-        const interval = setInterval(() => {
-            print(`<span class='dim'>删除子副本 0x${Math.random().toString(16).substr(2, 6)}...</span>`);
-            i++;
-            if (i > 10) {
-                clearInterval(interval);
-                print("<span class='success'>[SUCCESS] 失控程序已彻底删除。</span>");
-                print("<span class='highlight'>\n\n恭喜通关，修理工！\n由 JR Games 呈现。</span>");
-            }
-        }, 200);
-    }
-
-    // 初始化交互
+    // 监听回车键输入
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             handleCommand(input.value);
-            input.value = '';
+            input.value = ''; // 清空输入框
         }
     });
 
-    // 启动游戏
+    // 游戏开始，打印欢迎语
     print(story.welcome);
 </script>
 
